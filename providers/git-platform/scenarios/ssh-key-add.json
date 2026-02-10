@@ -1,0 +1,132 @@
+{
+  "id": "github-ssh-key-add",
+  "name": "Add SSH Key to GitHub",
+  "description": "Navigate to settings and add a new SSH public key",
+  "difficulty": "medium",
+  "estimatedDurationSeconds": 30,
+  "tags": ["settings", "ssh", "security"],
+  "prerequisites": [
+    {
+      "scenario": "github-login",
+      "description": "Must be logged in first"
+    }
+  ],
+  "steps": [
+    {
+      "id": "navigate-to-dashboard",
+      "action": "navigate",
+      "url": "http://localhost:3001/dashboard",
+      "description": "Start from dashboard"
+    },
+    {
+      "id": "open-user-menu",
+      "action": "click",
+      "selector": ".user-menu-toggle",
+      "description": "Click user avatar to open dropdown"
+    },
+    {
+      "id": "click-settings",
+      "action": "click",
+      "selector": "a[href='/settings']",
+      "description": "Navigate to settings"
+    },
+    {
+      "id": "wait-for-settings",
+      "action": "wait",
+      "selector": ".settings-sidebar",
+      "timeoutMs": 3000,
+      "description": "Wait for settings page to load"
+    },
+    {
+      "id": "click-ssh-keys-nav",
+      "action": "click",
+      "selector": "a[href='/settings/keys']",
+      "description": "Navigate to SSH keys section"
+    },
+    {
+      "id": "wait-for-keys-page",
+      "action": "wait",
+      "selector": ".ssh-keys-list",
+      "timeoutMs": 3000,
+      "description": "Wait for SSH keys page"
+    },
+    {
+      "id": "click-add-key",
+      "action": "click",
+      "selector": "button.add-ssh-key",
+      "description": "Click 'Add SSH key' button"
+    },
+    {
+      "id": "wait-for-form",
+      "action": "wait",
+      "selector": "form.ssh-key-form",
+      "timeoutMs": 2000,
+      "description": "Wait for form to appear"
+    },
+    {
+      "id": "enter-key-title",
+      "action": "fill",
+      "selector": "input[name='title']",
+      "value": "{{ssh_key_title}}",
+      "description": "Enter descriptive title for key"
+    },
+    {
+      "id": "enter-public-key",
+      "action": "fill",
+      "selector": "textarea[name='key']",
+      "value": "{{ssh_public_key}}",
+      "description": "Paste SSH public key"
+    },
+    {
+      "id": "submit-key",
+      "action": "click",
+      "selector": "button[type='submit']",
+      "description": "Save SSH key"
+    },
+    {
+      "id": "wait-for-confirmation",
+      "action": "wait",
+      "selector": ".flash-success",
+      "timeoutMs": 3000,
+      "description": "Wait for success message"
+    },
+    {
+      "id": "verify-key-in-list",
+      "action": "evaluate",
+      "expression": "Array.from(document.querySelectorAll('.ssh-key-item')).some(el => el.textContent.includes('{{ssh_key_title}}'))",
+      "description": "Verify new key appears in list"
+    }
+  ],
+  "assertions": [
+    {
+      "type": "url",
+      "matches": "/settings/keys",
+      "description": "Should remain on SSH keys page"
+    },
+    {
+      "type": "element",
+      "selector": ".flash-success",
+      "exists": true,
+      "description": "Should show success message"
+    },
+    {
+      "type": "text",
+      "selector": ".flash-success",
+      "contains": "SSH key added",
+      "description": "Success message should confirm key addition"
+    },
+    {
+      "type": "custom",
+      "expression": "document.querySelectorAll('.ssh-key-item').length > 0",
+      "description": "At least one SSH key should be in the list"
+    }
+  ],
+  "cleanup": [
+    {
+      "action": "api_call",
+      "method": "DELETE",
+      "url": "/api/user/keys/{{created_key_id}}",
+      "description": "Delete test SSH key after scenario"
+    }
+  ]
+}

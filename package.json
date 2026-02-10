@@ -1,7 +1,7 @@
 {
   "name": "terrarium",
   "version": "0.1.0",
-  "description": "Controlled ecosystems for testing agentic browser workflows",
+  "description": "The lingua franca benchmark for agentic browser automation",
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test command yet\" && exit 1",
@@ -18,12 +18,15 @@
     "browser-automation",
     "testing",
     "benchmarks",
+    "benchmark-framework",
     "digital-twin",
     "saas",
-    "playwright"
+    "playwright",
+    "selenium",
+    "web-testing"
   ],
-  "author": "Joy (AI assistant) <joy@lumicello.com>",
-  "license": "MIT",
+  "author": "Tanwa Arpornthip and Joy",
+  "license": "Apache-2.0",
   "bugs": {
     "url": "https://github.com/Lumicello/terrarium/issues"
   },

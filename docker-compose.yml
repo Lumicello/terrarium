@@ -1,0 +1,37 @@
+version: '3.8'
+
+services:
+  git-platform-backend:
+    build:
+      context: ./providers/git-platform/backend
+      dockerfile: Dockerfile
+    container_name: terrarium-git-platform-backend
+    ports:
+      - "100.103.135.11:3001:3001"
+    environment:
+      - PORT=3001
+      - JWT_SECRET=${JWT_SECRET:-terrarium-gh-secret-dev}
+    volumes:
+      - ./providers/git-platform/state:/app/state
+    restart: unless-stopped
+    networks:
+      - terrarium
+
+  git-platform-frontend:
+    build:
+      context: ./providers/git-platform/frontend
+      dockerfile: Dockerfile
+    container_name: terrarium-git-platform-frontend
+    ports:
+      - "100.103.135.11:3002:3002"
+    environment:
+      - VITE_API_URL=http://100.103.135.11:3001
+    depends_on:
+      - git-platform-backend
+    restart: unless-stopped
+    networks:
+      - terrarium
+
+networks:
+  terrarium:
+    driver: bridge

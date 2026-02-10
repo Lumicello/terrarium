@@ -1,0 +1,115 @@
+{
+  "id": "github-signup",
+  "name": "GitHub Account Signup",
+  "description": "Complete account creation flow from landing page to verified account",
+  "difficulty": "medium",
+  "estimatedDurationSeconds": 45,
+  "tags": ["authentication", "account-creation", "email-verification"],
+  "steps": [
+    {
+      "id": "navigate-to-signup",
+      "action": "navigate",
+      "url": "http://localhost:3001/signup",
+      "description": "Load GitHub signup page"
+    },
+    {
+      "id": "enter-email",
+      "action": "fill",
+      "selector": "input[name='email']",
+      "value": "{{random_email}}",
+      "description": "Enter randomly generated email address"
+    },
+    {
+      "id": "enter-password",
+      "action": "fill",
+      "selector": "input[name='password']",
+      "value": "{{random_password}}",
+      "description": "Enter strong password"
+    },
+    {
+      "id": "enter-username",
+      "action": "fill",
+      "selector": "input[name='username']",
+      "value": "{{random_username}}",
+      "description": "Enter unique username"
+    },
+    {
+      "id": "accept-tos",
+      "action": "check",
+      "selector": "input[name='tos_accepted']",
+      "description": "Accept terms of service"
+    },
+    {
+      "id": "submit-form",
+      "action": "click",
+      "selector": "button[type='submit']",
+      "description": "Submit signup form"
+    },
+    {
+      "id": "wait-for-verification-page",
+      "action": "wait",
+      "selector": ".verification-sent",
+      "timeoutMs": 5000,
+      "description": "Wait for verification page to load"
+    },
+    {
+      "id": "get-verification-code",
+      "action": "evaluate",
+      "expression": "window.lastVerificationCode",
+      "description": "Retrieve verification code from simulated email"
+    },
+    {
+      "id": "enter-verification-code",
+      "action": "fill",
+      "selector": "input[name='verification_code']",
+      "value": "{{verification_code}}",
+      "description": "Enter 6-digit verification code"
+    },
+    {
+      "id": "verify-account",
+      "action": "click",
+      "selector": "button.verify",
+      "description": "Submit verification code"
+    },
+    {
+      "id": "wait-for-dashboard",
+      "action": "wait",
+      "selector": ".dashboard",
+      "timeoutMs": 5000,
+      "description": "Wait for dashboard to load after verification"
+    }
+  ],
+  "assertions": [
+    {
+      "type": "url",
+      "matches": "/dashboard",
+      "description": "Should redirect to dashboard after successful signup"
+    },
+    {
+      "type": "text",
+      "selector": ".welcome-message",
+      "contains": "Welcome",
+      "description": "Should show welcome message on dashboard"
+    },
+    {
+      "type": "element",
+      "selector": ".user-avatar",
+      "exists": true,
+      "description": "Should display user avatar in header"
+    },
+    {
+      "type": "storage",
+      "key": "session_token",
+      "exists": true,
+      "description": "Should have session token in localStorage"
+    }
+  ],
+  "cleanup": [
+    {
+      "action": "api_call",
+      "method": "DELETE",
+      "url": "/api/test/users/{{created_user_id}}",
+      "description": "Delete test account after scenario completes"
+    }
+  ]
+}

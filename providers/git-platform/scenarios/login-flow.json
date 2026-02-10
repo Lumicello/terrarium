@@ -1,0 +1,90 @@
+{
+  "id": "github-login",
+  "name": "GitHub Login Flow",
+  "description": "Authenticate existing user with email/password and optional 2FA",
+  "difficulty": "easy",
+  "estimatedDurationSeconds": 15,
+  "tags": ["authentication", "login", "2fa"],
+  "steps": [
+    {
+      "id": "navigate-to-login",
+      "action": "navigate",
+      "url": "http://localhost:3001/login",
+      "description": "Load login page"
+    },
+    {
+      "id": "enter-email",
+      "action": "fill",
+      "selector": "input[name='email']",
+      "value": "{{test_user_email}}",
+      "description": "Enter test account email"
+    },
+    {
+      "id": "enter-password",
+      "action": "fill",
+      "selector": "input[name='password']",
+      "value": "{{test_user_password}}",
+      "description": "Enter test account password"
+    },
+    {
+      "id": "click-signin",
+      "action": "click",
+      "selector": "button[type='submit']",
+      "description": "Click sign in button"
+    },
+    {
+      "id": "check-for-2fa",
+      "action": "evaluate",
+      "expression": "document.querySelector('.otp-prompt') !== null",
+      "description": "Check if 2FA prompt appears"
+    },
+    {
+      "id": "enter-2fa-code",
+      "action": "fill",
+      "selector": "input[name='otp']",
+      "value": "{{test_2fa_code}}",
+      "description": "Enter 2FA code if prompted",
+      "conditional": "{{requires_2fa}}"
+    },
+    {
+      "id": "submit-2fa",
+      "action": "click",
+      "selector": "button.verify-otp",
+      "description": "Submit 2FA code",
+      "conditional": "{{requires_2fa}}"
+    },
+    {
+      "id": "wait-for-dashboard",
+      "action": "wait",
+      "selector": ".dashboard",
+      "timeoutMs": 3000,
+      "description": "Wait for dashboard to load"
+    }
+  ],
+  "assertions": [
+    {
+      "type": "url",
+      "matches": "/dashboard",
+      "description": "Should redirect to dashboard after successful login"
+    },
+    {
+      "type": "element",
+      "selector": ".user-menu",
+      "exists": true,
+      "description": "Should show user menu in header"
+    },
+    {
+      "type": "storage",
+      "key": "session_token",
+      "exists": true,
+      "description": "Should have session token in localStorage"
+    },
+    {
+      "type": "cookie",
+      "name": "gh_session",
+      "exists": true,
+      "description": "Should set session cookie"
+    }
+  ],
+  "cleanup": []
+}

@@ -1,0 +1,31 @@
+Terrarium
+Copyright 2026 Tanwa Arpornthip and Joy
+
+This product includes software developed by Lumicello (https://lumicello.com).
+
+================================================================================
+
+This project replicates UI patterns and workflows from popular SaaS platforms
+for testing and benchmarking purposes only. All trademarks and service marks
+are property of their respective owners:
+
+- GitHub is a trademark of GitHub, Inc.
+- Google Workspace is a trademark of Google LLC
+- Stripe is a trademark of Stripe, Inc.
+- AWS is a trademark of Amazon Web Services, Inc.
+- Slack is a trademark of Slack Technologies, LLC
+
+This project is not affiliated with, endorsed by, or sponsored by any of the
+platforms it replicates.
+
+================================================================================
+
+Third-party dependencies are subject to their own licenses. See the respective
+package.json files in each provider directory for details.
+
+================================================================================
+
+Design systems used for visual fidelity:
+- Primer (GitHub) - MIT License
+- Material Design (Google) - Apache License 2.0
+- Elements (Stripe) - Available for use in Stripe integrations
