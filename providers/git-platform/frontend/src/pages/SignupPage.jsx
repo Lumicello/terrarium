@@ -98,7 +98,7 @@ export default function SignupPage() {
             ></path>
           </svg>
           <Heading sx={{ fontSize: 4, mt: 3, mb: 1 }}>
-            {step === 'signup' ? 'Join GitHub Twin' : 'Verify your account'}
+            {step === 'signup' ? 'Create your account' : 'Verify your account'}
           </Heading>
           <Text sx={{ color: 'fg.muted' }}>
             {step === 'signup' 

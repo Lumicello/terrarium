@@ -30,7 +30,7 @@ export default function LoginPage() {
   return (
     <Box sx={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', bg: 'canvas.subtle', p: 4 }}>
       <Box sx={{ width: '100%', maxWidth: '400px', bg: 'canvas.default', border: '1px solid', borderColor: 'border.default', borderRadius: 2, p: 4 }}>
-        <Heading sx={{ mb: 3 }}>Sign in to GitHub Twin</Heading>
+        <Heading sx={{ mb: 3 }}>Sign in to your account</Heading>
         {error && <Flash variant="danger" sx={{ mb: 3 }}>{error}</Flash>}
         
         <form onSubmit={handleSubmit}>
