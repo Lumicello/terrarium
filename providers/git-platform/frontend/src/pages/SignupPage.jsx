@@ -11,6 +11,7 @@ import {
   Link as PrimerLink
 } from '@primer/react';
 import { useAuth } from '../context/AuthContext';
+import Footer from '../components/Footer';
 
 export default function SignupPage() {
   const [step, setStep] = useState('signup'); // 'signup' | 'verify'
@@ -61,16 +62,17 @@ export default function SignupPage() {
   };
 
   return (
-    <Box
-      sx={{
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        bg: 'canvas.subtle',
-        p: 4
-      }}
-    >
+    <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+      <Box
+        sx={{
+          flex: 1,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          bg: 'canvas.subtle',
+          p: 4
+        }}
+      >
       <Box
         sx={{
           width: '100%',
@@ -231,6 +233,8 @@ export default function SignupPage() {
           </form>
         )}
       </Box>
+      </Box>
+      <Footer />
     </Box>
   );
 }
