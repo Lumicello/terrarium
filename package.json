@@ -1,0 +1,33 @@
+{
+  "name": "terrarium",
+  "version": "0.1.0",
+  "description": "Controlled ecosystems for testing agentic browser workflows",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test command yet\" && exit 1",
+    "dev": "docker-compose up",
+    "build": "echo \"Build step placeholder\"",
+    "clean": "docker-compose down -v"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Lumicello/terrarium.git"
+  },
+  "keywords": [
+    "ai-agents",
+    "browser-automation",
+    "testing",
+    "benchmarks",
+    "digital-twin",
+    "saas",
+    "playwright"
+  ],
+  "author": "Joy (AI assistant) <joy@lumicello.com>",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/Lumicello/terrarium/issues"
+  },
+  "homepage": "https://github.com/Lumicello/terrarium#readme",
+  "devDependencies": {},
+  "dependencies": {}
+}
