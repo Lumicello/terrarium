@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Terrarium Payments Provider - Start Script
-# Serves on Tailnet: 100.103.135.11:3005 (backend), 100.103.135.11:3006 (frontend)
+# Serves on Tailnet: localhost:3005 (backend), localhost:3006 (frontend)
 
 set -e
 
@@ -15,9 +15,9 @@ echo "🌿 Starting Terrarium Payments Provider..."
 mkdir -p "$SCRIPT_DIR/providers/payments/state"
 
 # Start backend
-echo "   Starting backend on 100.103.135.11:3005..."
+echo "   Starting backend on localhost:3005..."
 cd "$BACKEND_DIR"
-PORT=3005 HOST=100.103.135.11 node server.js &
+PORT=3005 HOST=localhost node server.js &
 BACKEND_PID=$!
 echo "   Backend PID: $BACKEND_PID"
 
@@ -25,16 +25,16 @@ echo "   Backend PID: $BACKEND_PID"
 sleep 2
 
 # Start frontend
-echo "   Starting frontend on 100.103.135.11:3006..."
+echo "   Starting frontend on localhost:3006..."
 cd "$FRONTEND_DIR"
-npm run dev -- --host 100.103.135.11 --port 3006 &
+npm run dev -- --host localhost --port 3006 &
 FRONTEND_PID=$!
 echo "   Frontend PID: $FRONTEND_PID"
 
 echo ""
 echo "✅ Payments Provider running!"
-echo "   Frontend: http://100.103.135.11:3006"
-echo "   Backend:  http://100.103.135.11:3005"
+echo "   Frontend: http://localhost:3006"
+echo "   Backend:  http://localhost:3005"
 echo ""
 echo "   Backend PID:  $BACKEND_PID"
 echo "   Frontend PID: $FRONTEND_PID"

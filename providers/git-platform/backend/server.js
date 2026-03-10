@@ -110,7 +110,7 @@ const generateVerificationToken = () => {
 
 // Helper: Get base URL for email links
 const getBaseUrl = () => {
-  return process.env.TERRARIUM_BASE_URL || 'http://100.103.135.11:3002';
+  return process.env.TERRARIUM_BASE_URL || 'http://localhost:3002';
 };
 
 // Helper: Generate SSH key fingerprint (simplified)

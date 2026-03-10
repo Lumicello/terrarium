@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Terrarium Git Platform Provider - Start Script
-# Serves on Tailnet: 100.103.135.11:3001 (backend), 100.103.135.11:3002 (frontend)
+# Serves on Tailnet: localhost:3001 (backend), localhost:3002 (frontend)
 
 set -e
 
@@ -15,9 +15,9 @@ echo "🌿 Starting Terrarium Git Platform Provider..."
 mkdir -p "$SCRIPT_DIR/providers/git-platform/state"
 
 # Start backend
-echo "   Starting backend on 100.103.135.11:3001..."
+echo "   Starting backend on localhost:3001..."
 cd "$BACKEND_DIR"
-PORT=3001 HOST=100.103.135.11 node server.js &
+PORT=3001 HOST=localhost node server.js &
 BACKEND_PID=$!
 echo "   Backend PID: $BACKEND_PID"
 
@@ -25,16 +25,16 @@ echo "   Backend PID: $BACKEND_PID"
 sleep 2
 
 # Start frontend
-echo "   Starting frontend on 100.103.135.11:3002..."
+echo "   Starting frontend on localhost:3002..."
 cd "$FRONTEND_DIR"
-npm run dev -- --host 100.103.135.11 --port 3002 &
+npm run dev -- --host localhost --port 3002 &
 FRONTEND_PID=$!
 echo "   Frontend PID: $FRONTEND_PID"
 
 echo ""
 echo "✅ Git Platform Provider running!"
-echo "   Frontend: http://100.103.135.11:3002"
-echo "   Backend:  http://100.103.135.11:3001"
+echo "   Frontend: http://localhost:3002"
+echo "   Backend:  http://localhost:3001"
 echo ""
 echo "   Backend PID:  $BACKEND_PID"
 echo "   Frontend PID: $FRONTEND_PID"

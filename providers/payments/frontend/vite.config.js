@@ -4,11 +4,11 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   plugins: [react()],
   server: {
-    host: '100.103.135.11',
+    host: 'localhost',
     port: 3006,
     proxy: {
       '/api': {
-        target: 'http://100.103.135.11:3005',
+        target: 'http://localhost:3005',
         changeOrigin: true
       }
     }

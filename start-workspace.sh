@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Terrarium Workspace Provider - Start Script
-# Serves on Tailnet: 100.103.135.11:3003 (backend), 100.103.135.11:3004 (frontend)
+# Serves on Tailnet: localhost:3003 (backend), localhost:3004 (frontend)
 
 set -e
 
@@ -15,9 +15,9 @@ echo "🌿 Starting Terrarium Workspace Provider..."
 mkdir -p "$SCRIPT_DIR/providers/workspace/state"
 
 # Start backend
-echo "   Starting backend on 100.103.135.11:3003..."
+echo "   Starting backend on localhost:3003..."
 cd "$BACKEND_DIR"
-PORT=3003 HOST=100.103.135.11 node server.js &
+PORT=3003 HOST=localhost node server.js &
 BACKEND_PID=$!
 echo "   Backend PID: $BACKEND_PID"
 
@@ -25,16 +25,16 @@ echo "   Backend PID: $BACKEND_PID"
 sleep 2
 
 # Start frontend
-echo "   Starting frontend on 100.103.135.11:3004..."
+echo "   Starting frontend on localhost:3004..."
 cd "$FRONTEND_DIR"
-npm run dev -- --host 100.103.135.11 --port 3004 &
+npm run dev -- --host localhost --port 3004 &
 FRONTEND_PID=$!
 echo "   Frontend PID: $FRONTEND_PID"
 
 echo ""
 echo "✅ Workspace Provider running!"
-echo "   Frontend: http://100.103.135.11:3004"
-echo "   Backend:  http://100.103.135.11:3003"
+echo "   Frontend: http://localhost:3004"
+echo "   Backend:  http://localhost:3003"
 echo ""
 echo "   Backend PID:  $BACKEND_PID"
 echo "   Frontend PID: $FRONTEND_PID"
