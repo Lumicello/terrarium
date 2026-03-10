@@ -6,6 +6,8 @@ const jwt = require('jsonwebtoken');
 const { v4: uuidv4 } = require('uuid');
 const Database = require('better-sqlite3');
 const path = require('path');
+const { sendEmail } = require('./email-service');
+const { setup2FA, validate2FA, generateRecoveryCodes, hashRecoveryCode } = require('./twofa-service');
 
 // Initialize Express app
 const app = express();
@@ -24,7 +26,13 @@ db.exec(`
     email TEXT UNIQUE NOT NULL,
     password_hash TEXT NOT NULL,
     verified BOOLEAN DEFAULT 0,
-    verification_code TEXT,
+    verification_token TEXT,
+    verification_token_expires DATETIME,
+    reset_token TEXT,
+    reset_token_expires DATETIME,
+    twofa_secret TEXT,
+    twofa_enabled BOOLEAN DEFAULT 0,
+    recovery_codes TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
@@ -94,9 +102,15 @@ const authenticate = (req, res, next) => {
   }
 };
 
-// Helper: Generate verification code
-const generateVerificationCode = () => {
-  return Math.floor(100000 + Math.random() * 900000).toString();
+// Helper: Generate verification token
+const generateVerificationToken = () => {
+  const crypto = require('crypto');
+  return crypto.randomBytes(32).toString('hex');
+};
+
+// Helper: Get base URL for email links
+const getBaseUrl = () => {
+  return process.env.TERRARIUM_BASE_URL || 'http://100.103.135.11:3002';
 };
 
 // Helper: Generate SSH key fingerprint (simplified)
@@ -130,20 +144,28 @@ app.post('/api/signup', async (req, res) => {
   // Hash password
   const passwordHash = await bcrypt.hash(password, 10);
   const userId = uuidv4();
-  const verificationCode = generateVerificationCode();
+  const verificationToken = generateVerificationToken();
+  const tokenExpires = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(); // 24 hours
 
   try {
     db.prepare(`
-      INSERT INTO users (id, username, email, password_hash, verification_code)
-      VALUES (?, ?, ?, ?, ?)
-    `).run(userId, username, email, passwordHash, verificationCode);
+      INSERT INTO users (id, username, email, password_hash, verification_token, verification_token_expires)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).run(userId, username, email, passwordHash, verificationToken, tokenExpires);
 
-    // Simulate email delivery (expose code via window for testing)
+    // Send verification email
+    const verifyUrl = `${getBaseUrl()}/verify-email?token=${verificationToken}`;
+    await sendEmail(email, 'verifyEmail', {
+      username,
+      verifyUrl
+    });
+
     res.json({
       success: true,
       userId,
-      message: 'Verification code sent to email',
-      verificationCode: verificationCode // Only for testing!
+      message: 'Verification email sent. Please check your inbox.',
+      // For testing/development: include token in response
+      ...(process.env.NODE_ENV === 'development' && { verificationToken })
     });
   } catch (err) {
     console.error('Signup error:', err);
@@ -151,42 +173,57 @@ app.post('/api/signup', async (req, res) => {
   }
 });
 
-// POST /api/verify - Verify account with code
-app.post('/api/verify', (req, res) => {
-  const { email, code } = req.body;
+// POST /api/verify-email - Verify account with token
+app.post('/api/verify-email', (req, res) => {
+  const { token } = req.body;
 
-  const user = db.prepare('SELECT * FROM users WHERE email = ? AND verification_code = ?').get(email, code);
-  
-  if (!user) {
-    return res.status(400).json({ error: 'Invalid verification code' });
+  if (!token) {
+    return res.status(400).json({ error: 'Verification token required' });
   }
 
-  db.prepare('UPDATE users SET verified = 1, verification_code = NULL WHERE id = ?').run(user.id);
+  const user = db.prepare(`
+    SELECT * FROM users 
+    WHERE verification_token = ? 
+      AND verification_token_expires > datetime('now')
+  `).get(token);
+  
+  if (!user) {
+    return res.status(400).json({ error: 'Invalid or expired verification token' });
+  }
+
+  db.prepare(`
+    UPDATE users 
+    SET verified = 1, 
+        verification_token = NULL, 
+        verification_token_expires = NULL 
+    WHERE id = ?
+  `).run(user.id);
 
   // Create session
-  const token = jwt.sign({ userId: user.id }, JWT_SECRET, { expiresIn: '7d' });
+  const sessionToken = jwt.sign({ userId: user.id }, JWT_SECRET, { expiresIn: '7d' });
   const sessionId = uuidv4();
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
   db.prepare(`
     INSERT INTO sessions (id, user_id, token, expires_at)
     VALUES (?, ?, ?, ?)
-  `).run(sessionId, user.id, token, expiresAt);
+  `).run(sessionId, user.id, sessionToken, expiresAt);
 
   res.json({
     success: true,
-    token,
+    token: sessionToken,
     user: {
       id: user.id,
       username: user.username,
-      email: user.email
+      email: user.email,
+      verified: true
     }
   });
 });
 
 // POST /api/login - Authenticate existing user
 app.post('/api/login', async (req, res) => {
-  const { email, password } = req.body;
+  const { email, password, twoFactorCode } = req.body;
 
   const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
   
@@ -194,13 +231,40 @@ app.post('/api/login', async (req, res) => {
     return res.status(401).json({ error: 'Invalid credentials' });
   }
 
+  if (!user.verified) {
+    return res.status(403).json({ error: 'Email not verified. Please check your inbox.' });
+  }
+
   const valid = await bcrypt.compare(password, user.password_hash);
   if (!valid) {
     return res.status(401).json({ error: 'Invalid credentials' });
   }
 
-  if (!user.verified) {
-    return res.status(403).json({ error: 'Account not verified' });
+  // Check if 2FA is enabled
+  if (user.twofa_enabled) {
+    if (!twoFactorCode) {
+      // First step: credentials valid, but need 2FA
+      return res.json({
+        success: false,
+        requiresTwoFactor: true,
+        message: 'Two-factor authentication required'
+      });
+    }
+
+    // Verify 2FA code
+    const recoveryCodes = user.recovery_codes ? JSON.parse(user.recovery_codes) : [];
+    const validation = validate2FA(twoFactorCode, user.twofa_secret, recoveryCodes);
+
+    if (!validation.success) {
+      return res.status(401).json({ error: 'Invalid two-factor code' });
+    }
+
+    // If recovery code was used, remove it from the list
+    if (validation.type === 'recovery' && validation.usedRecoveryCode !== null) {
+      recoveryCodes.splice(validation.usedRecoveryCode, 1);
+      db.prepare('UPDATE users SET recovery_codes = ? WHERE id = ?')
+        .run(JSON.stringify(recoveryCodes), user.id);
+    }
   }
 
   // Create session
@@ -224,9 +288,234 @@ app.post('/api/login', async (req, res) => {
   });
 });
 
+// POST /api/auth/2fa/setup - Initialize 2FA setup
+app.post('/api/auth/2fa/setup', authenticate, async (req, res) => {
+  try {
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.userId);
+    
+    if (user.twofa_enabled) {
+      return res.status(400).json({ error: 'Two-factor authentication already enabled' });
+    }
+
+    // Generate 2FA secret and QR code
+    const { secret, qrCodeDataUrl, recoveryCodes, hashedRecoveryCodes } = await setup2FA(user.username);
+
+    // Store secret temporarily (not enabled until verified)
+    db.prepare('UPDATE users SET twofa_secret = ? WHERE id = ?')
+      .run(secret, user.id);
+
+    res.json({
+      success: true,
+      secret,
+      qrCodeDataUrl,
+      recoveryCodes,
+      message: 'Scan the QR code with your authenticator app, then verify with a code to enable 2FA'
+    });
+  } catch (err) {
+    console.error('2FA setup error:', err);
+    res.status(500).json({ error: 'Failed to setup two-factor authentication' });
+  }
+});
+
+// POST /api/auth/2fa/enable - Enable 2FA after verification
+app.post('/api/auth/2fa/enable', authenticate, async (req, res) => {
+  const { code } = req.body;
+
+  if (!code) {
+    return res.status(400).json({ error: 'Verification code required' });
+  }
+
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.userId);
+
+  if (user.twofa_enabled) {
+    return res.status(400).json({ error: 'Two-factor authentication already enabled' });
+  }
+
+  if (!user.twofa_secret) {
+    return res.status(400).json({ error: 'Please setup 2FA first' });
+  }
+
+  // Verify the code
+  const validation = validate2FA(code, user.twofa_secret, []);
+  
+  if (!validation.success || validation.type !== 'totp') {
+    return res.status(401).json({ error: 'Invalid verification code' });
+  }
+
+  // Generate and store recovery codes
+  const recoveryCodes = generateRecoveryCodes();
+  const hashedCodes = recoveryCodes.map(code => hashRecoveryCode(code));
+
+  db.prepare(`
+    UPDATE users 
+    SET twofa_enabled = 1, 
+        recovery_codes = ? 
+    WHERE id = ?
+  `).run(JSON.stringify(hashedCodes), user.id);
+
+  // Send email notification
+  await sendEmail(user.email, 'twoFactorEnabled', {
+    username: user.username,
+    recoveryCodes
+  });
+
+  res.json({
+    success: true,
+    recoveryCodes,
+    message: 'Two-factor authentication enabled successfully. Save your recovery codes!'
+  });
+});
+
+// POST /api/auth/2fa/disable - Disable 2FA
+app.post('/api/auth/2fa/disable', authenticate, async (req, res) => {
+  const { password } = req.body;
+
+  if (!password) {
+    return res.status(400).json({ error: 'Password required to disable 2FA' });
+  }
+
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.userId);
+
+  if (!user.twofa_enabled) {
+    return res.status(400).json({ error: 'Two-factor authentication not enabled' });
+  }
+
+  const valid = await bcrypt.compare(password, user.password_hash);
+  if (!valid) {
+    return res.status(401).json({ error: 'Invalid password' });
+  }
+
+  db.prepare(`
+    UPDATE users 
+    SET twofa_enabled = 0, 
+        twofa_secret = NULL, 
+        recovery_codes = NULL 
+    WHERE id = ?
+  `).run(user.id);
+
+  res.json({
+    success: true,
+    message: 'Two-factor authentication disabled'
+  });
+});
+
+// POST /api/auth/2fa/regenerate-codes - Generate new recovery codes
+app.post('/api/auth/2fa/regenerate-codes', authenticate, async (req, res) => {
+  const { password } = req.body;
+
+  if (!password) {
+    return res.status(400).json({ error: 'Password required' });
+  }
+
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.userId);
+
+  if (!user.twofa_enabled) {
+    return res.status(400).json({ error: 'Two-factor authentication not enabled' });
+  }
+
+  const valid = await bcrypt.compare(password, user.password_hash);
+  if (!valid) {
+    return res.status(401).json({ error: 'Invalid password' });
+  }
+
+  const recoveryCodes = generateRecoveryCodes();
+  const hashedCodes = recoveryCodes.map(code => hashRecoveryCode(code));
+
+  db.prepare('UPDATE users SET recovery_codes = ? WHERE id = ?')
+    .run(JSON.stringify(hashedCodes), user.id);
+
+  res.json({
+    success: true,
+    recoveryCodes,
+    message: 'Recovery codes regenerated. Previous codes are now invalid.'
+  });
+});
+
+// POST /api/auth/reset-password/request - Request password reset
+app.post('/api/auth/reset-password/request', async (req, res) => {
+  const { email } = req.body;
+
+  if (!email) {
+    return res.status(400).json({ error: 'Email required' });
+  }
+
+  const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+
+  // Always return success even if user doesn't exist (security best practice)
+  if (!user) {
+    return res.json({
+      success: true,
+      message: 'If an account exists with that email, a password reset link has been sent.'
+    });
+  }
+
+  const resetToken = generateVerificationToken();
+  const tokenExpires = new Date(Date.now() + 60 * 60 * 1000).toISOString(); // 1 hour
+
+  db.prepare(`
+    UPDATE users 
+    SET reset_token = ?, 
+        reset_token_expires = ? 
+    WHERE id = ?
+  `).run(resetToken, tokenExpires, user.id);
+
+  const resetUrl = `${getBaseUrl()}/reset-password?token=${resetToken}`;
+  await sendEmail(user.email, 'resetPassword', {
+    username: user.username,
+    resetUrl
+  });
+
+  res.json({
+    success: true,
+    message: 'If an account exists with that email, a password reset link has been sent.',
+    // For testing/development
+    ...(process.env.NODE_ENV === 'development' && { resetToken })
+  });
+});
+
+// POST /api/auth/reset-password/confirm - Confirm password reset
+app.post('/api/auth/reset-password/confirm', async (req, res) => {
+  const { token, newPassword } = req.body;
+
+  if (!token || !newPassword) {
+    return res.status(400).json({ error: 'Token and new password required' });
+  }
+
+  const user = db.prepare(`
+    SELECT * FROM users 
+    WHERE reset_token = ? 
+      AND reset_token_expires > datetime('now')
+  `).get(token);
+
+  if (!user) {
+    return res.status(400).json({ error: 'Invalid or expired reset token' });
+  }
+
+  const passwordHash = await bcrypt.hash(newPassword, 10);
+
+  db.prepare(`
+    UPDATE users 
+    SET password_hash = ?,
+        reset_token = NULL,
+        reset_token_expires = NULL
+    WHERE id = ?
+  `).run(passwordHash, user.id);
+
+  res.json({
+    success: true,
+    message: 'Password reset successfully'
+  });
+});
+
 // GET /api/user - Get current user
 app.get('/api/user', authenticate, (req, res) => {
-  res.json(req.user);
+  const user = db.prepare(`
+    SELECT id, username, email, verified, twofa_enabled, created_at
+    FROM users
+    WHERE id = ?
+  `).get(req.userId);
+
+  res.json(user);
 });
 
 // GET /api/user/keys - List SSH keys
